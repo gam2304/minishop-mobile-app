@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/product.dart';
@@ -5,38 +6,47 @@ import '../models/product.dart';
 IconData iconForCategory(String category) {
   switch (category) {
     case 'smartphones':
-      return Icons.smartphone;
+      return CupertinoIcons.device_phone_portrait;
     case 'laptops':
-      return Icons.laptop;
+      return CupertinoIcons.device_laptop;
     case 'mobile-accessories':
-      return Icons.headphones;
+      return CupertinoIcons.headphones;
     case 'furniture':
-      return Icons.chair;
+      return CupertinoIcons.bed_double;
     case 'home-decoration':
-      return Icons.light;
+      return CupertinoIcons.lightbulb;
     case 'groceries':
-      return Icons.local_grocery_store;
+      return CupertinoIcons.cart;
     default:
-      return Icons.shopping_bag;
+      return CupertinoIcons.bag;
   }
 }
 
 class ProductImage extends StatelessWidget {
   final Product product;
-  const ProductImage({super.key, required this.product});
+  final double iconSize;
+  final double radius;
+
+  const ProductImage({
+    super.key,
+    required this.product,
+    this.iconSize = 44,
+    this.radius = 14,
+  });
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.all(8.0),
-      width: double.infinity, // prend toute la largeur disponible
-      decoration: BoxDecoration(
-        color: Colors.teal[50],
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Icon(
-        iconForCategory(product.category),
-        size: 48,
-        color: Colors.teal,
+    final primary = Theme.of(context).colorScheme.primary;
+    // Hero : l'image "voyage" de la carte vers la page détail et revient au même endroit
+    return Hero(
+      tag: 'product-image-${product.id}',
+      child: Container(
+        width: double.infinity, // prend toute la largeur disponible
+        decoration: BoxDecoration(
+          color: primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: Icon(iconForCategory(product.category), size: iconSize, color: primary),
       ),
     );
   }

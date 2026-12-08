@@ -1,7 +1,12 @@
+import 'dart:ui';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/product.dart';
 import '../widgets/favorite_button.dart';
+import '../widgets/pressable.dart';
 import '../widgets/product_image.dart';
 import '../widgets/rating_stars.dart';
 
@@ -12,67 +17,164 @@ class ProductDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final background = Theme.of(context).scaffoldBackgroundColor;
+    final inStock = product.inStock;
+    final stockColor = inStock ? const Color(0xFF34C759) : const Color(0xFFFF3B30);
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(product.title),
-        backgroundColor: Colors.teal,
-        foregroundColor: Colors.white,
-        actions: const [FavoriteButton()],
+      // le contenu défile sous les barres translucides
+      extendBodyBehindAppBar: true,
+      extendBody: true,
+      appBar: CupertinoNavigationBar(
+        previousPageTitle: 'MiniShop',
+        backgroundColor: background.withValues(alpha: 0.8),
+        border: null,
+        trailing: const FavoriteButton(),
       ),
+      // padding null : la ListView ajoute elle-même la hauteur des barres
       body: ListView(
-        padding: const EdgeInsets.all(16),
         children: [
-          SizedBox(height: 250, child: ProductImage(product: product)),
-          const SizedBox(height: 16),
-          Text(
-            product.title,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text(
-                product.formattedPrice,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.teal,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 280,
+                  child: ProductImage(product: product, iconSize: 96, radius: 24),
                 ),
-              ),
-              const Spacer(), // pousse les étoiles à droite
-              RatingStars(rating: product.rating),
-            ],
-          ),
-          const SizedBox(height: 8),
-          // Align : sinon la ListView étire la puce sur toute la largeur
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Chip(
-              label: Text(product.inStock ? 'En stock' : 'Rupture de stock'),
-              backgroundColor: product.inStock
-                  ? Colors.green[100]
-                  : Colors.red[100],
+                const SizedBox(height: 24),
+                Text(
+                  product.title,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.6, // texte large : interlettrage resserré
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Text(
+                      product.formattedPrice,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.3,
+                        color: scheme.primary,
+                      ),
+                    ),
+                    const Spacer(), // pousse les étoiles à droite
+                    RatingStars(rating: product.rating, size: 16),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: stockColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        inStock
+                            ? CupertinoIcons.checkmark_circle_fill
+                            : CupertinoIcons.xmark_circle_fill,
+                        size: 14,
+                        color: stockColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        inStock ? 'En stock' : 'Rupture de stock',
+                        style: TextStyle(
+                          color: stockColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  product.description,
+                  style: TextStyle(
+                    fontSize: 17,
+                    height: 1.45,
+                    color: scheme.onSurface.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          Text(product.description, style: const TextStyle(fontSize: 16)),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton.icon(
-            icon: const Icon(Icons.add_shopping_cart),
-            label: const Text('Ajouter au panier'),
-            onPressed: product.inStock
-                ? () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${product.title} ajouté au panier'),
-                      ),
-                    );
-                  }
-                : null, // null : le bouton est grisé
+      bottomNavigationBar: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            color: background.withValues(alpha: 0.75),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: _AddToCartButton(product: product),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddToCartButton extends StatelessWidget {
+  final Product product;
+  const _AddToCartButton({required this.product});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = product.inStock;
+    final fg = enabled ? scheme.onPrimary : scheme.onSurfaceVariant;
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Pressable(
+        onTap: enabled // null : le bouton est grisé
+            ? () {
+                HapticFeedback.mediumImpact();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    content: Text('${product.title} ajouté au panier'),
+                  ),
+                );
+              }
+            : null,
+        child: Container(
+          height: 54,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: enabled ? scheme.primary : scheme.onSurface.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.bag_badge_plus, color: fg, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'Ajouter au panier',
+                style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
         ),
       ),

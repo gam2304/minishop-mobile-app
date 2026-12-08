@@ -70,7 +70,7 @@ class ProductTile extends StatelessWidget {
                     child: RatingStars(rating: product.rating),
                   ),
                 ),
-                const FavoriteButton(),
+                FavoriteButton(productId: product.id),
               ],
             ),
           ],

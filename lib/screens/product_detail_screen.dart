@@ -4,33 +4,53 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/shop_state.dart';
 import '../models/product.dart';
+import '../widgets/cart_button.dart';
 import '../widgets/favorite_button.dart';
-import '../widgets/pressable.dart';
+import '../widgets/primary_button.dart';
 import '../widgets/product_image.dart';
 import '../widgets/rating_stars.dart';
 
+// Ouvre la fiche par-dessus la barre d'onglets (navigateur racine), comme sur iOS.
+void openProduct(BuildContext context, Product product, {String? from}) {
+  Navigator.of(context, rootNavigator: true).push(
+    CupertinoPageRoute(
+      builder: (_) => ProductDetailScreen(product: product, backLabel: from),
+    ),
+  );
+}
+
 class ProductDetailScreen extends StatelessWidget {
   final Product product;
+  final String? backLabel;
 
-  const ProductDetailScreen({super.key, required this.product});
+  const ProductDetailScreen({super.key, required this.product, this.backLabel});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final background = Theme.of(context).scaffoldBackgroundColor;
     final inStock = product.inStock;
-    final stockColor = inStock ? const Color(0xFF34C759) : const Color(0xFFFF3B30);
+    final stockColor = inStock
+        ? const Color(0xFF34C759)
+        : const Color(0xFFFF3B30);
 
     return Scaffold(
       // le contenu défile sous les barres translucides
       extendBodyBehindAppBar: true,
       extendBody: true,
       appBar: CupertinoNavigationBar(
-        previousPageTitle: 'MiniShop',
+        previousPageTitle: backLabel ?? 'Retour',
         backgroundColor: background.withValues(alpha: 0.8),
         border: null,
-        trailing: const FavoriteButton(),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FavoriteButton(productId: product.id),
+            const CartButton(),
+          ],
+        ),
       ),
       // padding null : la ListView ajoute elle-même la hauteur des barres
       body: ListView(
@@ -40,10 +60,7 @@ class ProductDetailScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  height: 280,
-                  child: ProductImage(product: product, iconSize: 96, radius: 24),
-                ),
+                SizedBox(height: 280, child: ProductImage(product: product)),
                 const SizedBox(height: 24),
                 Text(
                   product.title,
@@ -56,23 +73,77 @@ class ProductDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      product.formattedPrice,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.3,
-                        color: scheme.primary,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // prix d'origine barré, puis prix remisé dessous
+                          // Wrap : passe à la ligne si le texte est agrandi
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            children: [
+                              Text(
+                                product.formattedPrice,
+                                semanticsLabel:
+                                    "Prix d'origine ${product.formattedPrice}",
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  color: scheme.onSurfaceVariant,
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationColor: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF3B30)
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '-${(Product.discountRate * 100).round()} %',
+                                  style: const TextStyle(
+                                    color: Color(0xFFFF3B30),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            product.formattedDiscountedPrice,
+                            semanticsLabel:
+                                'Prix remisé ${product.formattedDiscountedPrice}',
+                            style: TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const Spacer(), // pousse les étoiles à droite
-                    RatingStars(rating: product.rating, size: 16),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6, left: 8),
+                      child: RatingStars(rating: product.rating, size: 16),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: stockColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(100),
@@ -138,46 +209,24 @@ class _AddToCartButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final enabled = product.inStock;
-    final fg = enabled ? scheme.onPrimary : scheme.onSurfaceVariant;
-
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      child: Pressable(
-        onTap: enabled // null : le bouton est grisé
-            ? () {
-                HapticFeedback.mediumImpact();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    content: Text('${product.title} ajouté au panier'),
-                  ),
+    return PrimaryButton(
+      label: 'Ajouter au panier',
+      icon: CupertinoIcons.cart_badge_plus,
+      onTap: product.inStock
+          ? () {
+              if (addToCart(product)) {
+                HapticFeedback.mediumImpact(); // la pastille du panier "pop" dans la barre
+                showToast(context, '${product.title} ajouté au panier');
+              } else {
+                HapticFeedback.heavyImpact();
+                showToast(
+                  context,
+                  'Stock maximum atteint (${product.stock})',
+                  icon: CupertinoIcons.exclamationmark_circle_fill,
                 );
               }
-            : null,
-        child: Container(
-          height: 54,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: enabled ? scheme.primary : scheme.onSurface.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(CupertinoIcons.bag_badge_plus, color: fg, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                'Ajouter au panier',
-                style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-        ),
-      ),
+            }
+          : null,
     );
   }
 }

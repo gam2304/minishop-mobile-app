@@ -22,4 +22,9 @@ class Product {
   });
   bool get inStock => stock > 0; 
   String get formattedPrice => '${price.toStringAsFixed(2)} DT'; 
+
+  // Promo de la semaine : -20 % sur tous les articles
+  static const discountRate = 0.20;
+  double get discountedPrice => price * (1 - discountRate);
+  String get formattedDiscountedPrice => '${discountedPrice.toStringAsFixed(2)} DT';
 }

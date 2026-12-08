@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- images produits (Image.network) en release -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="minishop"
         android:name="${applicationName}"

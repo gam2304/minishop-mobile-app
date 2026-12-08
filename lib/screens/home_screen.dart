@@ -21,8 +21,28 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   String? selectedCategory; // null = toutes les catégories
+
+  // pilote l'entrée en cascade de la grille quand la catégorie change
+  late final _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+  )..forward();
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  void _selectCategory(String? value) {
+    if (value == selectedCategory) return;
+    HapticFeedback.selectionClick();
+    setState(() => selectedCategory = value);
+    _entrance.forward(from: 0);
+  }
 
   Widget _pill(String label, String? value) {
     final scheme = Theme.of(context).colorScheme;
@@ -34,13 +54,10 @@ class _HomeScreenState extends State<HomeScreen> {
         selected: selected,
         child: Pressable(
           pressedScale: 0.94,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            setState(() => selectedCategory = value);
-          },
+          onTap: () => _selectCategory(value),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
+            curve: Curves.ease, // changement de couleur : ease
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: selected ? scheme.onSurface : scheme.surface,
@@ -61,6 +78,28 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Fondu + léger glissement, décalé de 50 ms par carte.
+  // Les cartes construites plus tard au défilement lisent t = 1 : aucune animation.
+  Widget _staggered(int index, Widget child) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final start = (index * 0.12).clamp(0.0, 0.5);
+    final t = CurvedAnimation(
+      parent: _entrance,
+      curve: Interval(start, start + 0.5, curve: const Cubic(0.23, 1, 0.32, 1)),
+    );
+    return AnimatedBuilder(
+      animation: t,
+      builder: (context, child) => Opacity(
+        opacity: t.value,
+        child: Transform.translate(
+          offset: Offset(0, reduceMotion ? 0 : (1 - t.value) * 12),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final category = selectedCategory;
@@ -69,19 +108,23 @@ class _HomeScreenState extends State<HomeScreen> {
         : byCategory(products, category);
     final background = Theme.of(context).scaffoldBackgroundColor;
 
+    // Hauteur des cartes calculée depuis la taille du texte (Dynamic Type) :
+    // le texte ne déborde plus, l'image garde sa place.
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final columns = textScale > 1.6 ? 1 : 2;
+    final width = MediaQuery.sizeOf(context).width;
+    final tileWidth = (width - 32 - 14 * (columns - 1)) / columns;
+    final imageHeight = columns == 1 ? tileWidth * 0.6 : tileWidth * 0.85;
+    final tileHeight = imageHeight + 30 + 40 * textScale + (17 * textScale).clamp(44, 200);
+
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           // Grand titre iOS : se réduit au défilement, barre translucide floutée
           CupertinoSliverNavigationBar(
-            largeTitle: const Text('MiniShop'),
+            largeTitle: const Text('Catalogue'),
             backgroundColor: background.withValues(alpha: 0.8),
             border: null,
-            trailing: CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: () {},
-              child: const Icon(CupertinoIcons.bag, semanticLabel: 'Panier'),
-            ),
           ),
           SliverToBoxAdapter(
             child: SizedBox(
@@ -96,30 +139,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
+          const SliverPadding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            sliver: SliverToBoxAdapter(child: PromoBanner()),
+          ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            // bas : hauteur de la barre d'onglets translucide + marge
+            padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.paddingOf(context).bottom + 24),
             sliver: SliverGrid.builder(
               itemCount: visibleProducts.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2, // deux colonnes
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 14,
-                childAspectRatio: 0.68, // case plus haute que large
+                mainAxisExtent: tileHeight,
               ),
               itemBuilder: (context, index) {
                 final product = visibleProducts[index];
-                return ProductTile(
-                  product: product,
-                  onTap: () {
-                    // CupertinoPageRoute : glisser depuis le bord pour revenir, suivi 1:1 du doigt
-                    Navigator.push(
-                      context,
-                      CupertinoPageRoute(
-                        builder: (context) =>
-                            ProductDetailScreen(product: product),
-                      ),
-                    );
-                  },
+                return _staggered(
+                  index,
+                  ProductTile(
+                    product: product,
+                    onTap: () => openProduct(context, product, from: 'Catalogue'),
+                  ),
                 );
               },
             ),

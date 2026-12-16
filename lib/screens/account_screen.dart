@@ -2,18 +2,21 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../data/shop_state.dart';
+import '../models/user.dart';
 import '../widgets/favorite_button.dart';
+import '../widgets/primary_button.dart';
 import '../widgets/product_row.dart';
+import 'auth_screen.dart';
 import 'main_shell.dart';
+import 'order_history_screen.dart';
 import 'product_detail_screen.dart';
 
-// Icône façon Réglages iOS : pictogramme blanc sur carré arrondi coloré.
 Widget _settingsIcon(IconData icon, Color color) => Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
-      child: Icon(icon, color: Colors.white, size: 18),
-    );
+  width: 30,
+  height: 30,
+  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+  child: Icon(icon, color: Colors.white, size: 18),
+);
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -34,24 +37,70 @@ class AccountScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: Column(
               children: [
+                // User Profile Header
+                ValueListenableBuilder<UserModel?>(
+                  valueListenable: currentUser,
+                  builder: (context, user, _) {
+                    final isLoggedIn = user != null;
+                    return CupertinoListSection.insetGrouped(
+                      children: [
+                        CupertinoListTile(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          leadingSize: 60,
+                          leading: CircleAvatar(
+                            radius: 30,
+                            backgroundColor: scheme.primary.withValues(alpha: 0.12),
+                            child: Icon(
+                              isLoggedIn ? CupertinoIcons.person_crop_circle_fill : CupertinoIcons.person_fill,
+                              size: 32,
+                              color: scheme.primary,
+                            ),
+                          ),
+                          title: Text(
+                            isLoggedIn ? user.name : 'Invité',
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+                          ),
+                          subtitle: Text(
+                            isLoggedIn ? user.email : 'Touchez pour vous connecter',
+                          ),
+                          trailing: const CupertinoListTileChevron(),
+                          onTap: () {
+                            if (!isLoggedIn) {
+                              Navigator.of(context).push(
+                                CupertinoPageRoute(builder: (_) => const AuthScreen()),
+                              );
+                            }
+                          },
+                        ),
+                        if (isLoggedIn)
+                          CupertinoListTile(
+                            leading: _settingsIcon(CupertinoIcons.square_arrow_right, const Color(0xFFFF3B30)),
+                            title: const Text('Se déconnecter', style: TextStyle(color: Color(0xFFFF3B30))),
+                            onTap: () {
+                              currentUser.value = null;
+                              favorites.value = {}; // Reset favorites on logout
+                              showToast(context, 'Déconnecté');
+                            },
+                          ),
+                      ],
+                    );
+                  },
+                ),
+
+                // Settings & Navigation
                 CupertinoListSection.insetGrouped(
                   children: [
                     CupertinoListTile(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      leadingSize: 60,
-                      leading: CircleAvatar(
-                        radius: 30,
-                        backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                        child: Icon(CupertinoIcons.person_fill, size: 30, color: scheme.primary),
+                      leading: _settingsIcon(CupertinoIcons.bag_fill, const Color(0xFFFF9500)),
+                      title: const Text('Mes commandes'),
+                      trailing: const CupertinoListTileChevron(),
+                      onTap: () => Navigator.of(context).push(
+                        CupertinoPageRoute(
+                          title: 'Commandes',
+                          builder: (_) => const OrderHistoryScreen(),
+                        ),
                       ),
-                      title: const Text('Invité',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3)),
-                      subtitle: const Text('Aucun compte connecté'),
                     ),
-                  ],
-                ),
-                CupertinoListSection.insetGrouped(
-                  children: [
                     ValueListenableBuilder<Set<int>>(
                       valueListenable: favorites,
                       builder: (context, favs, _) => CupertinoListTile(

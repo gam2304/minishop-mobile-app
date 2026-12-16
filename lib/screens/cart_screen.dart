@@ -4,23 +4,74 @@ import 'package:flutter/services.dart';
 
 import '../data/shop_state.dart';
 import '../models/product.dart';
+import '../services/api_service.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/product_row.dart';
 import 'main_shell.dart';
 import 'product_detail_screen.dart';
 
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
+
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  bool _isCheckingOut = false;
 
   void _remove(BuildContext context, Product p, int qty) {
     setQuantity(p, 0);
-    // retrait facile à annuler plutôt qu'une confirmation
     showToast(
       context,
       '${p.title} retiré',
       icon: CupertinoIcons.trash_fill,
       action: SnackBarAction(label: 'Annuler', onPressed: () => setQuantity(p, qty)),
     );
+  }
+
+  // Sends the order to FastAPI / PostgreSQL
+  Future<void> _handleCheckout(BuildContext context) async {
+    if (_isCheckingOut) return;
+
+    setState(() => _isCheckingOut = true);
+    HapticFeedback.mediumImpact();
+
+    try {
+      print('--- 1. Sending order to backend: ${cart.value} ---');
+      final orderResult = await ApiService.createOrder(
+        cart.value,
+        userId: currentUser.value?.id,
+      );
+      print('--- 2. Order created successfully: $orderResult ---');
+
+      // Clear the cart on phone
+      cart.value = {};
+
+      if (context.mounted) {
+        final orderId = orderResult['id'];
+        final totalPaid = orderResult['total_amount'];
+        showToast(
+          context,
+          'Commande #$orderId validée ($totalPaid DT) !',
+          icon: CupertinoIcons.checkmark_seal_fill,
+        );
+      }
+    } catch (e) {
+      print('--- 3. Checkout Error: $e ---');
+      HapticFeedback.heavyImpact();
+      if (context.mounted) {
+        showToast(
+          context,
+          e.toString().replaceAll('Exception: ', ''),
+          icon: CupertinoIcons.exclamationmark_circle_fill,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isCheckingOut = false);
+      }
+    }
   }
 
   @override
@@ -49,11 +100,12 @@ class CartScreen extends StatelessWidget {
                     children: [
                       Icon(CupertinoIcons.cart, size: 56, color: scheme.onSurfaceVariant),
                       const SizedBox(height: 12),
-                      const Text('Votre panier est vide',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3)),
+                      const Text(
+                        'Votre panier est vide',
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+                      ),
                       const SizedBox(height: 4),
-                      Text('Les articles ajoutés apparaîtront ici.',
-                          style: TextStyle(color: scheme.onSurfaceVariant)),
+                      Text('Les articles ajoutés apparaîtront ici.', style: TextStyle(color: scheme.onSurfaceVariant)),
                       CupertinoButton(
                         onPressed: () => tabController.index = 0,
                         child: const Text('Parcourir le catalogue'),
@@ -89,13 +141,11 @@ class CartScreen extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(16, 8, 16, bottom + 24),
                 sliver: SliverToBoxAdapter(
                   child: PrimaryButton(
-                    label: 'Commander · $cartCount article${cartCount > 1 ? 's' : ''}',
-                    icon: CupertinoIcons.bag_fill,
-                    onTap: () {
-                      HapticFeedback.mediumImpact();
-                      cart.value = {};
-                      showToast(context, 'Commande validée, merci !');
-                    },
+                    label: _isCheckingOut
+                        ? 'Envoi en cours...'
+                        : 'Commander · $cartCount article${cartCount > 1 ? 's' : ''}',
+                    icon: _isCheckingOut ? CupertinoIcons.arrow_2_circlepath : CupertinoIcons.bag_fill,
+                    onTap: _isCheckingOut ? null : () => _handleCheckout(context),
                   ),
                 ),
               ),
@@ -151,7 +201,6 @@ class _CartLine extends StatelessWidget {
             _StepButton(
               icon: CupertinoIcons.plus,
               label: 'Augmenter',
-              // grisé au stock maximum
               onTap: qty < product.stock ? () => setQuantity(product, qty + 1) : null,
             ),
           ],
@@ -179,9 +228,9 @@ class _StepButton extends StatelessWidget {
         onPressed: onTap == null
             ? null
             : () {
-                HapticFeedback.selectionClick();
-                onTap!();
-              },
+          HapticFeedback.selectionClick();
+          onTap!();
+        },
         child: Icon(icon, size: 18),
       ),
     );

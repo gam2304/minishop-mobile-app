@@ -1,14 +1,18 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/product.dart';
+import '../models/user.dart';
+import '../services/api_service.dart';
 import 'products_data.dart';
 
 // État partagé de l'app : un seul endroit, lu par tous les onglets.
-// shortcut: état global en mémoire (perdu au redémarrage), passer à provider/riverpod si l'app grandit.
 final favorites = ValueNotifier<Set<int>>({});
 
 // panier : id produit -> quantité
 final cart = ValueNotifier<Map<int, int>>({});
+
+// Utilisateur actuellement connecté (null = invité)
+final currentUser = ValueNotifier<UserModel?>(null);
 
 int get cartCount => cart.value.values.fold(0, (a, b) => a + b);
 
@@ -17,10 +21,30 @@ double get cartTotal => cart.value.entries
 
 Product productById(int id) => products.firstWhere((p) => p.id == id);
 
+// Synchronise avec PostgreSQL si l'utilisateur est connecté
 void toggleFavorite(int productId) {
   final next = {...favorites.value};
-  if (!next.remove(productId)) next.add(productId);
+  final isAdding = !next.remove(productId);
+  if (isAdding) {
+    next.add(productId);
+  }
   favorites.value = next;
+
+  // Sync with backend if logged in
+  final user = currentUser.value;
+  if (user != null) {
+    ApiService.toggleFavoriteApi(user.id, productId);
+  }
+}
+
+// Charge les favoris de l'utilisateur depuis PostgreSQL
+Future<void> syncFavoritesForUser(int userId) async {
+  try {
+    final serverFavs = await ApiService.fetchFavorites(userId);
+    favorites.value = serverFavs;
+  } catch (_) {
+    // Si hors ligne, garde les favoris actuels
+  }
 }
 
 // Quantité bornée par le stock ; 0 retire la ligne. Renvoie false si bloqué par le stock.

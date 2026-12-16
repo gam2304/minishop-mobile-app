@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:minishop/screens/product_detail_screen.dart';
 
 import '../data/products_data.dart';
+import '../models/product.dart';
+import '../services/api_service.dart';
 import '../utils/catalog_utils.dart';
 import '../widgets/pressable.dart';
 import '../widgets/product_tile.dart';
@@ -24,12 +26,40 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   String? selectedCategory; // null = toutes les catégories
+  bool _isLoading = true;
+  String? _errorMessage;
 
   // pilote l'entrée en cascade de la grille quand la catégorie change
   late final _entrance = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 400),
   )..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    try {
+      final fetched = await ApiService.fetchProducts();
+      if (!mounted) return;
+      setState(() {
+        products.clear();
+        products.addAll(fetched);
+        _isLoading = false;
+        _errorMessage = null;
+      });
+      _entrance.forward(from: 0);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -57,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen>
           onTap: () => _selectCategory(value),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            curve: Curves.ease, // changement de couleur : ease
+            curve: Curves.ease,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: selected ? scheme.onSurface : scheme.surface,
@@ -78,8 +108,6 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  // Fondu + léger glissement, décalé de 50 ms par carte.
-  // Les cartes construites plus tard au défilement lisent t = 1 : aucune animation.
   Widget _staggered(int index, Widget child) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final start = (index * 0.12).clamp(0.0, 0.5);
@@ -107,9 +135,8 @@ class _HomeScreenState extends State<HomeScreen>
         ? products
         : byCategory(products, category);
     final background = Theme.of(context).scaffoldBackgroundColor;
+    final scheme = Theme.of(context).colorScheme;
 
-    // Hauteur des cartes calculée depuis la taille du texte (Dynamic Type) :
-    // le texte ne déborde plus, l'image garde sa place.
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final columns = textScale > 1.6 ? 1 : 2;
     final width = MediaQuery.sizeOf(context).width;
@@ -118,61 +145,96 @@ class _HomeScreenState extends State<HomeScreen>
     final tileHeight = imageHeight + 30 + 40 * textScale + (17 * textScale).clamp(44, 200);
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // Grand titre iOS : se réduit au défilement, barre translucide floutée
-          CupertinoSliverNavigationBar(
-            largeTitle: const Text('Catalogue'),
-            backgroundColor: background.withValues(alpha: 0.8),
-            border: null,
+      body: RefreshIndicator(
+        onRefresh: _loadProducts,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
           ),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 52,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                children: [
-                  _pill('Tous', null),
-                  for (final c in categories(products)) _pill(categoryLabel(c), c),
-                ],
-              ),
+          slivers: [
+            CupertinoSliverNavigationBar(
+              largeTitle: const Text('Catalogue'),
+              backgroundColor: background.withValues(alpha: 0.8),
+              border: null,
             ),
-          ),
-          const SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-            sliver: SliverToBoxAdapter(child: PromoBanner()),
-          ),
-          SliverPadding(
-            // bas : hauteur de la barre d'onglets translucide + marge
-            padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.paddingOf(context).bottom + 24),
-            sliver: SliverGrid.builder(
-              itemCount: visibleProducts.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 14,
-                mainAxisExtent: tileHeight,
-              ),
-              itemBuilder: (context, index) {
-                final product = visibleProducts[index];
-                return _staggered(
-                  index,
-                  ProductTile(
-                    product: product,
-                    onTap: () => openProduct(context, product, from: 'Catalogue'),
+            if (_isLoading)
+              const SliverFillRemaining(
+                child: Center(child: CupertinoActivityIndicator(radius: 14)),
+              )
+            else if (_errorMessage != null && products.isEmpty)
+              SliverFillRemaining(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(CupertinoIcons.wifi_exclamationmark, size: 48, color: scheme.error),
+                        const SizedBox(height: 12),
+                        Text('Erreur de connexion', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: scheme.error)),
+                        const SizedBox(height: 6),
+                        Text(_errorMessage!, textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+                        const SizedBox(height: 16),
+                        CupertinoButton.filled(
+                          onPressed: () {
+                            setState(() => _isLoading = true);
+                            _loadProducts();
+                          },
+                          child: const Text('Réessayer'),
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              },
-            ),
-          ),
-        ],
+                ),
+              )
+            else ...[
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 52,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                      children: [
+                        _pill('Tous', null),
+                        for (final c in categories(products)) _pill(categoryLabel(c), c),
+                      ],
+                    ),
+                  ),
+                ),
+                const SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  sliver: SliverToBoxAdapter(child: PromoBanner()),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.paddingOf(context).bottom + 24),
+                  sliver: SliverGrid.builder(
+                    itemCount: visibleProducts.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisSpacing: 14,
+                      crossAxisSpacing: 14,
+                      mainAxisExtent: tileHeight,
+                    ),
+                    itemBuilder: (context, index) {
+                      final product = visibleProducts[index];
+                      return _staggered(
+                        index,
+                        ProductTile(
+                          product: product,
+                          onTap: () => openProduct(context, product, from: 'Catalogue'),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+          ],
+        ),
       ),
     );
   }
 }
 
-// Bannière promo (extraite en widget pour pouvoir écrire const PromoBanner())
 class PromoBanner extends StatelessWidget {
   const PromoBanner({super.key});
 

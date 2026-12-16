@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/product.dart';
+import 'price_text.dart';
 import 'product_image.dart';
 
 // Ligne produit pour les listes iOS (recherche, favoris, panier).
@@ -20,11 +21,7 @@ class ProductRow extends StatelessWidget {
       leadingSize: 56,
       leading: ProductImage(product: product),
       title: Text(product.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: subtitle ??
-          Text(
-            product.formattedPrice,
-            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
-          ),
+      subtitle: subtitle ?? PriceText(product: product, fontSize: 14),
       trailing: trailing ?? const CupertinoListTileChevron(),
       onTap: onTap,
     );

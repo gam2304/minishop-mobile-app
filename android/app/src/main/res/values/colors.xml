@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette.ink : fond sombre de l'app, aussi pour l'écran de lancement -->
+    <color name="ink">#0F1724</color>
+</resources>

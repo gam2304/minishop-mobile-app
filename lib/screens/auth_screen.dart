@@ -162,6 +162,7 @@ class _AuthScreenState extends State<AuthScreen> {
               icon: isRegister
                   ? CupertinoIcons.person_add
                   : CupertinoIcons.arrow_right_circle_fill,
+              busy: _isLoading,
               onTap: _isLoading ? null : _submit,
             ),
           ],

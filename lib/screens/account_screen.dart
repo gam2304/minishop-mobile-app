@@ -3,27 +3,30 @@ import 'package:flutter/material.dart';
 
 import '../data/shop_state.dart';
 import '../models/user.dart';
-import '../widgets/favorite_button.dart';
+import '../theme.dart';
+import '../widgets/liquid_glass.dart';
+import '../widgets/pressable.dart';
 import '../widgets/primary_button.dart';
-import '../widgets/product_row.dart';
+import '../widgets/product_tile.dart';
 import 'auth_screen.dart';
-import 'main_shell.dart';
 import 'order_history_screen.dart';
 import 'product_detail_screen.dart';
 
-Widget _settingsIcon(IconData icon, Color color) => Container(
-  width: 30,
-  height: 30,
-  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
-  child: Icon(icon, color: Colors.white, size: 18),
-);
+// 'Amine Gam' -> 'AG' ; un seul mot -> sa première lettre
+String initialsOf(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  return words.take(2).map((w) => w[0].toUpperCase()).join();
+}
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
+  void _push(BuildContext context, String title, Widget page) {
+    Navigator.of(context).push(CupertinoPageRoute(title: title, builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final background = Theme.of(context).scaffoldBackgroundColor;
 
     return Scaffold(
@@ -35,110 +38,204 @@ class AccountScreen extends StatelessWidget {
             border: null,
           ),
           SliverToBoxAdapter(
-            child: Column(
-              children: [
-                // User Profile Header
-                ValueListenableBuilder<UserModel?>(
-                  valueListenable: currentUser,
-                  builder: (context, user, _) {
-                    final isLoggedIn = user != null;
-                    return CupertinoListSection.insetGrouped(
-                      children: [
-                        CupertinoListTile(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          leadingSize: 60,
-                          leading: CircleAvatar(
-                            radius: 30,
-                            backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                            child: Icon(
-                              isLoggedIn ? CupertinoIcons.person_crop_circle_fill : CupertinoIcons.person_fill,
-                              size: 32,
-                              color: scheme.primary,
+            child: ValueListenableBuilder<UserModel?>(
+              valueListenable: currentUser,
+              builder: (context, user, _) => Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: user == null
+                        ? _GuestCard(onSignIn: () => _push(context, 'Connexion', const AuthScreen()))
+                        : _ProfileHeader(user: user),
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _GlassTile(
+                              icon: CupertinoIcons.bag_fill,
+                              title: 'Commandes',
+                              subtitle: 'Historique et suivi',
+                              onTap: () => _push(context, 'Commandes', const OrderHistoryScreen()),
                             ),
                           ),
-                          title: Text(
-                            isLoggedIn ? user.name : 'Invité',
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ValueListenableBuilder<Set<int>>(
+                              valueListenable: favorites,
+                              builder: (context, favs, _) => _GlassTile(
+                                icon: CupertinoIcons.heart_fill,
+                                title: 'Favoris',
+                                subtitle: favs.isEmpty
+                                    ? 'Aucun pour le moment'
+                                    : '${favs.length} article${favs.length > 1 ? 's' : ''}',
+                                onTap: () => _push(context, 'Favoris', const FavoritesScreen()),
+                              ),
+                            ),
                           ),
-                          subtitle: Text(
-                            isLoggedIn ? user.email : 'Touchez pour vous connecter',
-                          ),
-                          trailing: const CupertinoListTileChevron(),
-                          onTap: () {
-                            if (!isLoggedIn) {
-                              Navigator.of(context).push(
-                                CupertinoPageRoute(builder: (_) => const AuthScreen()),
-                              );
-                            }
+                        ],
+                      ),
+                    ),
+                  ),
+                  // action destructive : seule, en dernier, centrée (convention iOS)
+                  if (user != null) ...[
+                    const SizedBox(height: 12),
+                    deckSection(
+                      children: [
+                        CupertinoButton(
+                          onPressed: () {
+                            currentUser.value = null;
+                            favorites.value = {}; // les favoris suivent le compte
+                            showToast(context, 'Déconnecté');
                           },
-                        ),
-                        if (isLoggedIn)
-                          CupertinoListTile(
-                            leading: _settingsIcon(CupertinoIcons.square_arrow_right, const Color(0xFFFF3B30)),
-                            title: const Text('Se déconnecter', style: TextStyle(color: Color(0xFFFF3B30))),
-                            onTap: () {
-                              currentUser.value = null;
-                              favorites.value = {}; // Reset favorites on logout
-                              showToast(context, 'Déconnecté');
-                            },
+                          child: const Text(
+                            'Se déconnecter',
+                            style: TextStyle(color: Palette.coral, fontSize: 17),
                           ),
+                        ),
                       ],
-                    );
-                  },
-                ),
-
-                // Settings & Navigation
-                CupertinoListSection.insetGrouped(
-                  children: [
-                    CupertinoListTile(
-                      leading: _settingsIcon(CupertinoIcons.bag_fill, const Color(0xFFFF9500)),
-                      title: const Text('Mes commandes'),
-                      trailing: const CupertinoListTileChevron(),
-                      onTap: () => Navigator.of(context).push(
-                        CupertinoPageRoute(
-                          title: 'Commandes',
-                          builder: (_) => const OrderHistoryScreen(),
-                        ),
-                      ),
-                    ),
-                    ValueListenableBuilder<Set<int>>(
-                      valueListenable: favorites,
-                      builder: (context, favs, _) => CupertinoListTile(
-                        leading: _settingsIcon(CupertinoIcons.heart_fill, const Color(0xFFFF375F)),
-                        title: const Text('Favoris'),
-                        additionalInfo: Text('${favs.length}'),
-                        trailing: const CupertinoListTileChevron(),
-                        onTap: () => Navigator.of(context).push(
-                          CupertinoPageRoute(title: 'Favoris', builder: (_) => const FavoritesScreen()),
-                        ),
-                      ),
-                    ),
-                    ValueListenableBuilder<Map<int, int>>(
-                      valueListenable: cart,
-                      builder: (context, _, _) => CupertinoListTile(
-                        leading: _settingsIcon(CupertinoIcons.cart_fill, scheme.primary),
-                        title: const Text('Panier'),
-                        additionalInfo: Text('$cartCount'),
-                        trailing: const CupertinoListTileChevron(),
-                        onTap: () => tabController.index = cartTab,
-                      ),
                     ),
                   ],
-                ),
-                CupertinoListSection.insetGrouped(
-                  children: [
-                    CupertinoListTile(
-                      leading: _settingsIcon(CupertinoIcons.info, const Color(0xFF8E8E93)),
-                      title: const Text('Version'),
-                      additionalInfo: const Text('1.0.0'),
-                    ),
-                  ],
-                ),
-                SizedBox(height: MediaQuery.paddingOf(context).bottom + 16),
-              ],
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Version 1.0.0',
+                    style: TextStyle(color: Palette.muted, fontSize: 13),
+                  ),
+                  SizedBox(height: MediaQuery.paddingOf(context).bottom + 16),
+                ],
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _GuestCard extends StatelessWidget {
+  final VoidCallback onSignIn;
+
+  const _GuestCard({required this.onSignIn});
+
+  @override
+  Widget build(BuildContext context) {
+    return LiquidGlass(
+      radius: 24,
+      shadow: false,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Connectez-vous', style: display(24, weight: 720, color: Palette.text)),
+            const SizedBox(height: 6),
+            Text(
+              'Retrouvez vos commandes et gardez vos favoris sur votre compte.',
+              style: TextStyle(
+                color: Palette.text.withValues(alpha: 0.85),
+                fontSize: 15,
+                height: 1.35,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: 'Se connecter',
+              icon: CupertinoIcons.person_fill,
+              onTap: onSignIn,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileHeader extends StatelessWidget {
+  final UserModel user;
+
+  const _ProfileHeader({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        LiquidGlass(
+          radius: 44,
+          child: SizedBox.square(
+            dimension: 88,
+            child: Center(
+              child: Text(
+                initialsOf(user.name),
+                style: display(32, weight: 720, color: Palette.brass),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          user.name,
+          textAlign: TextAlign.center,
+          style: display(24, weight: 720, color: Palette.text),
+        ),
+        const SizedBox(height: 2),
+        Text(user.email, style: const TextStyle(color: Palette.muted, fontSize: 15)),
+      ],
+    );
+  }
+}
+
+// Tuile en verre : pastille d'icône sobre, titre, sous-titre
+class _GlassTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _GlassTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '$title, $subtitle',
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        child: LiquidGlass(
+          radius: 20,
+          shadow: false,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 18, color: Palette.brass),
+                ),
+                const SizedBox(height: 12),
+                Text(title, style: display(17, weight: 650, color: Palette.text)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(color: Palette.muted, fontSize: 13)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -150,49 +247,49 @@ class FavoritesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = Theme.of(context).scaffoldBackgroundColor;
-    final secondary = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
       body: ValueListenableBuilder<Set<int>>(
         valueListenable: favorites,
-        builder: (context, favs, _) => CustomScrollView(
-          slivers: [
-            CupertinoSliverNavigationBar(
-              largeTitle: const Text('Favoris'),
-              previousPageTitle: 'Compte',
-              backgroundColor: background.withValues(alpha: 0.8),
-              border: null,
-            ),
-            if (favs.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      'Touchez le cœur d\'un produit pour le retrouver ici.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 17, color: secondary),
+        builder: (context, favs, _) {
+          final items = [for (final id in favs) productById(id)];
+          return CustomScrollView(
+            slivers: [
+              CupertinoSliverNavigationBar(
+                largeTitle: const Text('Favoris'),
+                previousPageTitle: 'Compte',
+                backgroundColor: background.withValues(alpha: 0.8),
+                border: null,
+              ),
+              if (items.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Text(
+                        'Touchez le cœur d\'un produit pour le retrouver ici.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 17, color: Palette.muted),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 24),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: productGridDelegate(context),
+                    itemCount: items.length,
+                    itemBuilder: (context, i) => ProductTile(
+                      product: items[i],
+                      onTap: () => openProduct(context, items[i], from: 'Favoris'),
                     ),
                   ),
                 ),
-              )
-            else
-              SliverToBoxAdapter(
-                child: CupertinoListSection.insetGrouped(
-                  children: [
-                    for (final id in favs)
-                      ProductRow(
-                        product: productById(id),
-                        onTap: () => openProduct(context, productById(id), from: 'Favoris'),
-                        trailing: FavoriteButton(productId: id),
-                      ),
-                  ],
-                ),
-              ),
-            SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 16)),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }

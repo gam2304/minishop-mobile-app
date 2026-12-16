@@ -41,3 +41,34 @@ List<String> categories(List<Product> products) {
   }
   return cats.toList();
 }
+
+const _categoryLabels = {
+  'smartphones': 'Smartphones',
+  'laptops': 'Ordinateurs',
+  'mobile-accessories': 'Accessoires',
+  'furniture': 'Mobilier',
+  'home-decoration': 'Décoration',
+  'groceries': 'Épicerie',
+  'smartwatches': 'Montres',
+};
+
+// 'laptops' -> 'Ordinateurs' ; catégorie inconnue : 'new-thing' -> 'New thing'
+String categoryLabel(String c) {
+  final known = _categoryLabels[c];
+  if (known != null) return known;
+  final s = c.replaceAll('-', ' ');
+  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
+// Recherche locale : titre ou catégorie (code ou libellé), sans casse
+List<Product> searchLocal(List<Product> products, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return List.of(products);
+  return [
+    for (final p in products)
+      if (p.title.toLowerCase().contains(q) ||
+          p.category.toLowerCase().contains(q) ||
+          categoryLabel(p.category).toLowerCase().contains(q))
+        p,
+  ];
+}

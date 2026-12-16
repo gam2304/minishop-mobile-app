@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 class RatingStars extends StatelessWidget {
   final double? rating;
   final double size;
@@ -29,7 +31,7 @@ class RatingStars extends StatelessWidget {
                       ? CupertinoIcons.star_lefthalf_fill
                       : CupertinoIcons.star,
               size: size,
-              color: const Color(0xFFFF9F0A), // orange système iOS
+              color: Palette.brass,
             ),
           const SizedBox(width: 4),
           Text(

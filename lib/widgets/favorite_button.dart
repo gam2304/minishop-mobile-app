@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import '../theme.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
@@ -63,7 +65,7 @@ class _FavoriteButtonState extends State<FavoriteButton>
                   isFavorite ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
                   size: 22,
                   color: isFavorite
-                      ? const Color(0xFFFF375F)
+                      ? Palette.coral
                       : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),

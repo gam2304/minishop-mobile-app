@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../theme.dart';
 import 'package:flutter/services.dart';
 
 import '../data/shop_state.dart';
@@ -100,9 +101,9 @@ class _CartScreenState extends State<CartScreen> {
                     children: [
                       Icon(CupertinoIcons.cart, size: 56, color: scheme.onSurfaceVariant),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Votre panier est vide',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+                        style: display(22, weight: 680),
                       ),
                       const SizedBox(height: 4),
                       Text('Les articles ajoutés apparaîtront ici.', style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -116,7 +117,7 @@ class _CartScreenState extends State<CartScreen> {
               )
             else ...[
               SliverToBoxAdapter(
-                child: CupertinoListSection.insetGrouped(
+                child: deckSection(
                   footer: const Text('Glissez vers la gauche pour retirer un article.'),
                   children: [
                     for (final e in items.entries)
@@ -129,7 +130,7 @@ class _CartScreenState extends State<CartScreen> {
                 ),
               ),
               SliverToBoxAdapter(
-                child: CupertinoListSection.insetGrouped(
+                child: deckSection(
                   children: [
                     _SummaryRow('Sous-total', '${cartTotal.toStringAsFixed(2)} DT'),
                     const _SummaryRow('Livraison', 'Gratuite'),
@@ -144,7 +145,8 @@ class _CartScreenState extends State<CartScreen> {
                     label: _isCheckingOut
                         ? 'Envoi en cours...'
                         : 'Commander · $cartCount article${cartCount > 1 ? 's' : ''}',
-                    icon: _isCheckingOut ? CupertinoIcons.arrow_2_circlepath : CupertinoIcons.bag_fill,
+                    icon: CupertinoIcons.bag_fill,
+                    busy: _isCheckingOut,
                     onTap: _isCheckingOut ? null : () => _handleCheckout(context),
                   ),
                 ),
@@ -172,7 +174,7 @@ class _CartLine extends StatelessWidget {
       direction: DismissDirection.endToStart,
       onDismissed: (_) => onRemove(product, qty),
       background: Container(
-        color: const Color(0xFFFF3B30),
+        color: Palette.coral,
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),
         child: const Icon(CupertinoIcons.trash, color: Colors.white),

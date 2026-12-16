@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../theme.dart';
 
 import '../models/order.dart';
 import '../services/api_service.dart';
@@ -41,7 +42,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   }
 
   String _formatDate(DateTime d) {
-    final pad = (int n) => n.toString().padLeft(2, '0');
+    String pad(int n) => n.toString().padLeft(2, '0');
     return '${pad(d.day)}/${pad(d.month)}/${d.year} à ${pad(d.hour)}:${pad(d.minute)}';
   }
 
@@ -103,9 +104,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                         children: [
                           Icon(CupertinoIcons.bag, size: 56, color: scheme.onSurfaceVariant),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             'Aucune commande',
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3),
+                            style: display(22, weight: 680),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -119,7 +120,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                 )
               else
                 SliverToBoxAdapter(
-                  child: CupertinoListSection.insetGrouped(
+                  child: deckSection(
                     header: Text('${_orders.length} COMMANDE${_orders.length > 1 ? 'S' : ''} PASSÉE${_orders.length > 1 ? 'S' : ''}'),
                     children: [
                       for (final o in _orders)

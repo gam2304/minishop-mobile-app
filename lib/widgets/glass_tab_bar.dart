@@ -1,9 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
+
+import 'liquid_glass.dart';
 
 class GlassTabItem {
   final String label;
@@ -88,8 +89,6 @@ class _GlassTabBarState extends State<GlassTabBar> with SingleTickerProviderStat
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    // contraste renforcé : verre presque opaque (pas d'API "réduire la transparence" en Flutter)
-    final solid = MediaQuery.highContrastOf(context);
     const radius = GlassTabBar.height / 2;
 
     return LayoutBuilder(builder: (context, box) {
@@ -99,46 +98,10 @@ class _GlassTabBarState extends State<GlassTabBar> with SingleTickerProviderStat
       return Semantics(
         container: true,
         explicitChildNodes: true,
-        child: DecoratedBox(
-          // ombre douce : la barre flotte au-dessus du contenu
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: dark ? 0.4 : 0.1),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: BackdropFilter(
-              // flou puis saturation : les couleurs du contenu "vibrent" à travers le verre
-              filter: ImageFilter.compose(
-                outer: const ColorFilter.matrix(_saturate),
-                inner: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              ),
-              child: CustomPaint(
-                foregroundPainter: _GlassRimPainter(radius: radius, dark: dark),
-                child: Container(
-                  height: GlassTabBar.height,
-                  decoration: BoxDecoration(
-                    color: dark
-                        ? const Color(0xFF1C1C1E).withValues(alpha: solid ? 0.97 : 0.5)
-                        : Colors.white.withValues(alpha: solid ? 0.97 : 0.45),
-                    // reflet : la lumière accroche le haut de la matière
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0, 0.6],
-                      colors: [
-                        Colors.white.withValues(alpha: dark ? 0.08 : 0.35),
-                        Colors.white.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                  child: GestureDetector(
+        child: LiquidGlass(
+          radius: radius,
+          height: GlassTabBar.height,
+          child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapDown: (_) => _setPressed(true),
                     onTapCancel: () => _setPressed(false),
@@ -221,10 +184,6 @@ class _GlassTabBarState extends State<GlassTabBar> with SingleTickerProviderStat
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
-        ),
       );
     });
   }
@@ -264,42 +223,4 @@ class _GlassTabBarState extends State<GlassTabBar> with SingleTickerProviderStat
       ),
     );
   }
-}
-
-// matrice de saturation x1.8 (luminance Rec. 709)
-const _saturate = <double>[
-  0.2126 * -0.8 + 1.8, 0.7152 * -0.8, 0.0722 * -0.8, 0, 0,
-  0.2126 * -0.8, 0.7152 * -0.8 + 1.8, 0.0722 * -0.8, 0, 0,
-  0.2126 * -0.8, 0.7152 * -0.8, 0.0722 * -0.8 + 1.8, 0, 0,
-  0, 0, 0, 1, 0,
-];
-
-// Liseré : plus lumineux en haut à gauche et en bas à droite, comme un bord de verre
-class _GlassRimPainter extends CustomPainter {
-  final double radius;
-  final bool dark;
-
-  const _GlassRimPainter({required this.radius, required this.dark});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        stops: const [0, 0.5, 1],
-        colors: [
-          Colors.white.withValues(alpha: dark ? 0.35 : 0.9),
-          Colors.white.withValues(alpha: 0.05),
-          Colors.white.withValues(alpha: dark ? 0.2 : 0.5),
-        ],
-      ).createShader(rect);
-    canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius)), paint);
-  }
-
-  @override
-  bool shouldRepaint(_GlassRimPainter old) => old.dark != dark || old.radius != radius;
 }
